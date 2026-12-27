@@ -56,6 +56,7 @@ pub struct Host {
     store: Store,
     pub view: View,
     core: Option<Sidecar>,
+    pub(crate) entry: &'static str,
     generation: u64,
     seq: u64,
     active: Option<Instant>,
@@ -65,15 +66,10 @@ pub struct Host {
 impl Host {
     pub fn create(store: Store, notify: impl Fn(&View) + Send + 'static) -> Result<Shared, String> {
         let settings = store.preferences()?;
-        let source = if settings.demo && settings.current().vision {
-            Source::Sample { panel: 'A' }
-        } else {
-            Source::None
-        };
         let view = View {
             revision: 0,
             settings,
-            source,
+            source: Source::None,
             turns: Vec::new(),
             notice: None,
         };
@@ -84,6 +80,7 @@ impl Host {
                 store,
                 view,
                 core: None,
+                entry: "src/desktop.ts",
                 generation: 0,
                 seq: 0,
                 active: None,
@@ -108,7 +105,7 @@ impl Host {
             self.generation += 1;
             let generation = self.generation;
             let weak = self.weak.clone();
-            let core = Sidecar::start(move |event| {
+            let core = Sidecar::start(self.entry, move |event| {
                 let Some(shared) = weak.upgrade() else { return };
                 let mut host = shared.lock().unwrap();
                 if host.generation != generation {
@@ -192,9 +189,7 @@ impl Host {
             }
             Action::End => {
                 self.reset(None);
-                if matches!(self.view.source, Source::Window { .. }) {
-                    self.view.source = Source::None;
-                }
+                self.view.source = Source::None;
             }
             Action::Select { source } => {
                 if self.active.is_some() {
@@ -205,7 +200,9 @@ impl Host {
                 }
                 let source = source.validate()?;
                 let changed = match (&self.view.source, &source) {
-                    (Source::None, _) | (Source::Sample { .. }, Source::Sample { .. }) => false,
+                    (Source::None, _) => false,
+                    #[cfg(test)]
+                    (Source::Sample { .. }, Source::Sample { .. }) => false,
                     (
                         Source::Window { id, pid, .. },
                         Source::Window {
@@ -226,16 +223,11 @@ impl Host {
                 self.shutdown();
                 self.reset(None);
                 self.view.settings = self.store.preferences()?;
-                self.view.source = if self.view.settings.demo && self.view.settings.current().vision
-                {
-                    Source::Sample { panel: 'A' }
-                } else {
-                    Source::None
-                };
+                self.view.source = Source::None;
             }
             Action::Remove { provider } => {
                 self.store.remove(provider)?;
-                let active = self.view.settings.provider == provider && !self.view.settings.demo;
+                let active = self.view.settings.provider == provider;
                 if active || self.check.is_some() {
                     self.shutdown();
                     self.reset(None);
@@ -261,7 +253,7 @@ impl Host {
             return Err("请输入 1 到 8000 个字符".into());
         }
         if !self.view.settings.ready() {
-            return Err("请先在设置中填写 API Key 或开启离线演示".into());
+            return Err("请点击左下角的齿轮，填写 API Key".into());
         }
         if self.view.source.closed() {
             self.tick();
@@ -403,13 +395,13 @@ impl Host {
 
 #[test]
 fn crashed_process_does_not_replay_or_duplicate() {
-    let host = Host::create(
-        Store::open(std::path::Path::new(":memory:")).unwrap(),
-        |_| {},
-    )
-    .unwrap();
+    let host = crate::tests::start();
     {
         let mut h = host.lock().unwrap();
+        h.action(Action::Select {
+            source: Source::Sample { panel: 'A' },
+        })
+        .unwrap();
         h.submit("这件换吗？".into(), false).unwrap();
         h.core.as_mut().unwrap().terminate();
     }

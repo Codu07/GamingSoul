@@ -22,7 +22,10 @@ pub struct Sidecar {
 }
 
 impl Sidecar {
-    pub fn start(mut receive: impl FnMut(Option<Value>) + Send + 'static) -> Result<Self, String> {
+    pub fn start(
+        entry: &str,
+        mut receive: impl FnMut(Option<Value>) + Send + 'static,
+    ) -> Result<Self, String> {
         // M3–M5 builds can be run directly from src-tauri/target/{debug,release}.
         // Integration tests and custom Cargo target directories use the build-time project root.
         let executable = std::env::current_exe().map_err(|_| "无法定位桌面应用程序")?;
@@ -42,7 +45,7 @@ impl Sidecar {
             return Err("没有找到 Bot Core，请保留项目目录并运行 npm ci 安装依赖".into());
         }
         let mut child = Command::new("node")
-            .arg("src/desktop.ts")
+            .arg(entry)
             .current_dir(root)
             .creation_flags(CREATE_NO_WINDOW.0)
             .stdin(Stdio::piped())

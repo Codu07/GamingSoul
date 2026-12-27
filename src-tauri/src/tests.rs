@@ -4,8 +4,34 @@ use settings::Provider;
 use std::{path::Path, time::Instant};
 mod window;
 
-fn start() -> Shared {
+fn unconfigured() -> Shared {
     Host::create(Store::open(Path::new(":memory:")).unwrap(), |_| {}).unwrap()
+}
+
+pub(crate) fn start() -> Shared {
+    let host = unconfigured();
+    let mut draft = host.lock().unwrap().view.settings.draft();
+    host.lock().unwrap().entry = "test/desktop-sidecar.ts";
+    draft.key = "local-mock-deepseek".into();
+    apply(&host, Action::Save { draft });
+    host
+}
+
+#[test]
+fn fresh_install_requires_key_and_never_auto_selects_a_window() {
+    let host = unconfigured();
+    let mut h = host.lock().unwrap();
+    assert!(!h.view.settings.ready());
+    assert!(matches!(h.view.source, Source::None));
+    assert!(h
+        .action(Action::Submit {
+            text: "你好".into()
+        })
+        .unwrap_err()
+        .contains("API Key"));
+    let draft = h.view.settings.draft();
+    assert!(h.test(draft).is_err());
+    assert!(h.view.turns.is_empty());
 }
 
 fn apply(host: &Shared, action: Action) {
@@ -46,7 +72,6 @@ fn settings_survive_restart_without_exposing_a_removed_key() {
     ));
     let mut db = Store::open(&path).unwrap();
     let mut p = db.preferences().unwrap().draft();
-    p.demo = false;
     p.provider = Provider::Kimi;
     p.model = "my-text-model".into();
     p.key = "test-key-1".into();
@@ -61,6 +86,15 @@ fn settings_survive_restart_without_exposing_a_removed_key() {
     p.key = "test-key-2".into();
     db.save(p).unwrap();
     drop(db);
+    // Reproduce an earlier installation with a saved key and offline mode selected.
+    let legacy = rusqlite::Connection::open(&path).unwrap();
+    legacy
+        .execute(
+            "ALTER TABLE app ADD COLUMN demo INTEGER NOT NULL DEFAULT 1",
+            [],
+        )
+        .unwrap();
+    drop(legacy);
     let db = Store::open(&path).unwrap();
     let prefs = db.preferences().unwrap();
     assert!(
@@ -166,13 +200,12 @@ fn sample_script() {
 #[test]
 #[ignore = "uses the real DeepSeek account and sends project samples, incurs charges"]
 fn live_deepseek() {
-    let host = start();
+    let host = unconfigured();
     let keys: serde_json::Value = serde_json::from_slice(
         &std::fs::read("../config/keys.local.json").expect("missing CLI test key"),
     )
     .unwrap();
     let mut profile = host.lock().unwrap().view.settings.draft();
-    profile.demo = false;
     profile.key = keys["deepseek"].as_str().expect("no test key").to_owned();
     apply(&host, Action::Save { draft: profile });
     let draft = host.lock().unwrap().view.settings.draft();

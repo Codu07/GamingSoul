@@ -1,6 +1,6 @@
 # Bot Core 消息协议 v0.1
 
-桌面宿主从项目根目录启动 `node src/cli.ts --jsonl --provider kimi`，构建后可换成 `node dist/src/cli.js --jsonl --provider kimi`。默认使用本机 Mock。真实请求加 `--live`，只使用[所选服务商的配置](../README.md)。也可用 `npm run --silent core:jsonl` 避免 npm 启动信息进入标准输出。
+独立调试 CLI 时，从项目根目录启动 `node src/cli.ts --jsonl --provider kimi`，构建后可换成 `node dist/src/cli.js --jsonl --provider kimi`。CLI 默认使用本机 Mock。真实请求加 `--live`，只使用[所选服务商的配置](../README.md)。也可用 `npm run --silent core:jsonl` 避免 npm 启动信息进入标准输出。
 
 标准输入、输出使用 UTF-8 JSONL，一行一个对象。标准错误用于启动错误。一个进程维护一段当前会话，同一会话中 `messageId` 为宿主生成的非空唯一字符串。提交按顺序处理，结果回传、取消和结束会话立即处理。语音转写与键盘共用 `message.submit`。
 
@@ -8,7 +8,7 @@
 
 Rust 运行 `node src/desktop.ts`。桌面入口与 CLI 复用下述 Session 消息，额外接受两个仅用于进程控制的输入。CLI 的 `--jsonl` 行为保持不变。
 
-- `session.start` 在首条聊天消息前初始化一次。宿主从 SQLite 读取配置，经 stdin 传入 `profile`，包含 `provider`、`model`、`vision`、`demo` 和 `key`。离线时密钥为空。真实模式禁止回退到 CLI 密钥。不得记录控制消息原文。
+- `session.start` 在首条聊天消息前初始化一次。宿主从 SQLite 读取配置，经 stdin 传入 `profile`，包含 `provider`、`model`、`vision` 和 `key`。桌面端必须提供密钥，缺失时禁止发送，不回退到 CLI 密钥或模拟回答。不得记录控制消息原文。
 - `settings.test` 携带独立的 `id` 和待测 `profile`，可在首次聊天前使用。返回 `settings.result`、原 `id` 及 `result`。其中 `connected` 表示文字回答成功，`tools` 表示调用截图工具并拿到样图，`vision` 还要求请求实际携图且正确识别样图关键属性。失败说明在 `error` 中。该测试使用独立上下文和样图 A，不访问选定窗口。
 
 ## 文字问答

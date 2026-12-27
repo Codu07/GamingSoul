@@ -1,28 +1,25 @@
 import { createInterface } from "node:readline";
-import { connection, isProvider, loadSettings, type Connection, type Provider } from "./config.ts";
+import { connection, isProvider, loadSettings, type Connection, type Provider, type Settings } from "./config.ts";
 import { BotCore } from "./core.ts";
 import { Session } from "./protocol.ts";
 import { sample } from "./samples.ts";
-import { startMock } from "./mock.ts";
 
 interface Profile {
   provider: Provider;
   model: string;
   vision: boolean;
   key: string;
-  demo: boolean;
 }
 
-function configure(p: Profile, mockUrl?: string, check = false): Connection {
-  if (!isProvider(p.provider) || !p.model.trim() || (!p.demo && !p.key?.trim()) || (p.demo && !mockUrl)) {
+function configure(p: Profile, settings: Settings, check: boolean): Connection {
+  if (!isProvider(p.provider) || !p.model.trim() || !p.key?.trim()) {
     throw new Error("模型配置不完整");
   }
-  const settings = loadSettings();
   settings.providers[p.provider].model = p.model;
   // A text-only model may reject even the presence of tool declarations.
   settings.web.enabled &&= !check && p.vision;
   if (check) settings.requestTimeoutMs = Math.min(settings.requestTimeoutMs, 20_000);
-  return connection(settings, p.provider, p.demo ? mockUrl : undefined, !p.vision, p.key ?? "");
+  return connection(settings, p.provider, undefined, !p.vision, p.key.trim());
 }
 
 // Each probe runs in isolation. The sample and its expected values never enter the player's session.
@@ -48,16 +45,14 @@ export async function checkProfile(config: Connection) {
 
 const send = (event: object) => process.stdout.write(JSON.stringify(event) + "\n");
 
-async function run() {
+export async function runDesktop(load = loadSettings) {
   const input = createInterface({ input: process.stdin, crlfDelay: Infinity });
-  let mock: Awaited<ReturnType<typeof startMock>> | undefined;
   let session: Session | undefined;
   try {
     for await (const line of input) {
       const msg = JSON.parse(line);
       if (msg.type === "session.start" || msg.type === "settings.test") {
-        if (msg.profile.demo) mock ??= await startMock();
-        const config = configure(msg.profile, mock?.url, msg.type === "settings.test");
+        const config = configure(msg.profile, load(), msg.type === "settings.test");
         if (msg.type === "settings.test") {
           const id = msg.id;
           void checkProfile(config)
@@ -74,11 +69,10 @@ async function run() {
     }
   } finally {
     input.close();
-    mock?.close();
   }
 }
 
-if (import.meta.main) run().catch(() => {
+if (import.meta.main) runDesktop().catch(() => {
   // Do not print parser exceptions. The private control pipe may contain credentials.
   console.error("桌面通信失败，请检查配置并重启");
   process.exitCode = 1;

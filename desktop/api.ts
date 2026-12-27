@@ -1,20 +1,15 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import config from "../config/models.json";
-import panelA from "../fixtures/A.png";
-import panelB from "../fixtures/B.png";
-import panelC from "../fixtures/C.png";
-
-export const panels = { A: panelA, B: panelB, C: panelC };
 export const recommendations = config.providers;
 export const names = { deepseek: "DeepSeek", kimi: "Kimi" };
 export type Provider = keyof typeof names;
 export type Game = { kind: "window"; pid: number; id: number; title: string };
-export type Source = Game | { kind: "sample"; panel: keyof typeof panels } | { kind: "none" };
+export type Source = Game | { kind: "none" };
 
 type Profile = { model: string; vision: boolean; hasKey: boolean };
-export type Preferences = Record<Provider, Profile> & { demo: boolean; provider: Provider; enterSend: boolean };
-export type Draft = { provider: Provider; model: string; vision: boolean; key: string; demo: boolean };
+export type Preferences = Record<Provider, Profile> & { provider: Provider; enterSend: boolean };
+export type Draft = { provider: Provider; model: string; vision: boolean; key: string };
 export type Result = { connected: boolean; tools: boolean; vision: boolean; error?: string };
 export type Turn = {
   id: string;
@@ -32,7 +27,7 @@ export type View = { revision: number; settings: Preferences; source: Source; tu
 type Action =
   | { type: "submit"; text: string }
   | { type: "retry"; id: string }
-  | { type: "end" | "stop" }
+  | { type: "stop" }
   | { type: "select"; source: Source }
   | { type: "save"; draft: Draft }
   | { type: "remove"; provider: Provider }
@@ -47,7 +42,3 @@ export const api = {
   windows: () => invoke<Game[]>("list_windows"),
   test: (draft: Draft) => invoke<Result>("test_connection", { draft }),
 };
-
-export function sourceName(source: Source) {
-  return source.kind === "window" ? source.title : source.kind === "sample" ? "装备样图 " + source.panel : "选择游戏窗口";
-}

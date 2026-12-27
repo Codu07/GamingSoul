@@ -33,8 +33,15 @@ use windows::{
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Source {
     None,
-    Sample { panel: char },
-    Window { id: isize, pid: u32, title: String },
+    #[cfg(test)]
+    Sample {
+        panel: char,
+    },
+    Window {
+        id: isize,
+        pid: u32,
+        title: String,
+    },
 }
 
 const CLOSED: &str = "游戏窗口已关闭，请重新选择窗口";
@@ -92,11 +99,9 @@ impl Source {
                 .into_iter()
                 .find(|w| matches!(w, Self::Window { id: i, pid: p, .. } if *i == id && *p == pid))
                 .ok_or_else(|| CLOSED.into()),
-            Self::Sample {
-                panel: 'A' | 'B' | 'C',
-            }
-            | Self::None => Ok(self),
-            _ => Err("未知样图".into()),
+            Self::None => Ok(self),
+            #[cfg(test)]
+            Self::Sample { .. } => Ok(self),
         }
     }
 
@@ -107,6 +112,7 @@ impl Source {
     pub fn frame(&self) -> Result<Value, &'static str> {
         match self {
             Self::None => Err("尚未选择游戏窗口，请选择窗口或口述装备属性"),
+            #[cfg(test)]
             Self::Sample { panel } => {
                 let data: &[u8] = match panel {
                     'A' => include_bytes!("../../fixtures/A.png"),

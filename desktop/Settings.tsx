@@ -1,41 +1,41 @@
 import { useState } from "react";
 import {
-  ArrowLeft, Check, CheckCircle2, Circle, CircleAlert, Eye, EyeOff, FlaskConical, Info, KeyRound,
+  ArrowLeft, Check, CheckCircle2, Circle, CircleAlert, Eye, EyeOff, Info, KeyRound,
   LoaderCircle, Monitor, PlugZap, Trash2,
 } from "lucide-react";
 import {
   api, names, recommendations, type Confirm, type Dispatch, type Draft, type Provider, type Result, type View,
 } from "./api";
 
-function initial(view: View, provider: Provider, demo: boolean): Draft {
+function initial(view: View, provider: Provider): Draft {
   const { model, vision } = view.settings[provider];
-  return { provider, demo, key: "", model, vision };
+  return { provider, key: "", model, vision };
 }
 
 export function Settings({ view, dispatch, confirm, back }: {
   view: View; dispatch: Dispatch; confirm: Confirm; back: () => void;
 }) {
   const { settings } = view;
-  const [form, setForm] = useState(() => initial(view, settings.provider, false));
+  const [form, setForm] = useState(() => initial(view, settings.provider));
   const [shown, setShown] = useState(false);
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<Result>();
-  const { provider, demo, model, vision, key } = form;
+  const { provider, model, vision, key } = form;
   const saved = settings[provider];
   const recommended = recommendations[provider].model;
-  const complete = !!model.trim() && (demo || saved.hasKey || !!key.trim());
+  const complete = !!model.trim() && (saved.hasKey || !!key.trim());
   const textFallback = result?.connected && vision && !result.vision;
-  const unchanged = demo === settings.demo && settings.provider === provider && !key.trim() &&
+  const unchanged = settings.provider === provider && !key.trim() &&
     model.trim() === saved.model && vision === saved.vision;
   function update(patch: Partial<Draft>) {
     setResult(undefined);
     setError("");
     setForm(current => ({ ...current, ...patch }));
   }
-  function select(p: Provider, mock: boolean) {
+  function select(p: Provider) {
     setShown(false);
-    update(initial(view, p, mock));
+    update(initial(view, p));
   }
   async function test() {
     setChecking(true);
@@ -55,7 +55,7 @@ export function Settings({ view, dispatch, confirm, back }: {
     else void apply();
   }
   function remove() {
-    const ends = provider === settings.provider && !settings.demo;
+    const ends = provider === settings.provider;
     confirm("移除 " + names[provider] + " 密钥？", "本机保存的密钥将被删除。" +
       (ends ? "当前会话将结束，重新填写后才能继续使用该服务。" : ""), "移除密钥", async () => {
         if (await dispatch({ type: "remove", provider })) update({ key: "" });
@@ -69,16 +69,13 @@ export function Settings({ view, dispatch, confirm, back }: {
         <fieldset disabled={checking}>
           <h3>模型服务</h3>
           <div className="providers">
-            {(["deepseek", "kimi"] as const).map(p => <button key={p} aria-pressed={provider === p && !demo}
-              onClick={() => { if (provider !== p || demo) select(p, false); }}>
+            {(["deepseek", "kimi"] as const).map(p => <button key={p} aria-pressed={provider === p}
+              onClick={() => { if (provider !== p) select(p); }}>
               <b className={p}>{p === "deepseek" ? "D" : "K"}</b>{names[p]}
-              {provider === p && !demo && <Check size={16} />}</button>)}
-            <button aria-pressed={demo} onClick={() => select(provider, true)}>
-              <FlaskConical size={18} />离线演示{demo && <Check size={16} />}</button>
+              {provider === p && <Check size={16} />}</button>)}
           </div>
-          <p className="detail">{demo ? "本机模拟 " + names[provider] + "，使用预设回答和装备样图，不调用线上服务。" :
-            provider === "deepseek" ? "推荐型号已通过真实接口测试，支持聊天、工具调用、看图和联网查询。" :
-            "推荐型号支持聊天、工具调用和看图流程，目前仅完成模拟验证，实际可用性需测试。"}</p>
+          <p className="detail">{provider === "deepseek" ? "推荐型号已通过真实接口测试，支持聊天、工具调用、看图和联网查询。" :
+            "推荐型号的真实接口尚未验证，请先测试当前账号的文字、工具调用和看图能力。"}</p>
 
           <div className="line field-title"><label htmlFor="model">模型 ID</label>
             {model === recommended && vision ? <span className="detail lilac">推荐型号</span> :
@@ -86,18 +83,16 @@ export function Settings({ view, dispatch, confirm, back }: {
           </div>
           <input id="model" spellCheck={false} maxLength={128} value={model} onChange={e => update({ model: e.target.value })} />
 
-          {!demo && <>
-            <div className="line field-title"><label htmlFor="key">API Key</label>
-              {saved.hasKey && <button className="link negative" onClick={remove}><Trash2 size={14} />移除密钥</button>}</div>
-            <div className="key-field">
-              <KeyRound size={16} />
-              <input id="key" type={shown ? "text" : "password"} autoComplete="off" spellCheck={false} maxLength={4096}
-                placeholder={saved.hasKey ? "已加密保存，留空沿用或输入新密钥" : "输入 " + names[provider] + " API Key"}
-                value={key} onChange={e => update({ key: e.target.value })} />
-              <button className="icon" aria-label={shown ? "隐藏密钥" : "显示密钥"} onClick={() => setShown(!shown)}>
-                {shown ? <EyeOff /> : <Eye />}</button>
-            </div>
-          </>}
+          <div className="line field-title"><label htmlFor="key">API Key</label>
+            {saved.hasKey && <button className="link negative" onClick={remove}><Trash2 size={14} />移除密钥</button>}</div>
+          <div className="key-field">
+            <KeyRound size={16} />
+            <input id="key" type={shown ? "text" : "password"} autoComplete="off" spellCheck={false} maxLength={4096}
+              placeholder={saved.hasKey ? "已加密保存，留空沿用或输入新密钥" : "输入 " + names[provider] + " API Key"}
+              value={key} onChange={e => update({ key: e.target.value })} />
+            <button className="icon" aria-label={shown ? "隐藏密钥" : "显示密钥"} onClick={() => setShown(!shown)}>
+              {shown ? <EyeOff /> : <Eye />}</button>
+          </div>
 
           <div className="line option">
             <div><h3><Monitor size={17} />按需看图</h3><p className="detail">
@@ -105,11 +100,11 @@ export function Settings({ view, dispatch, confirm, back }: {
             </p></div>
             <button role="switch" aria-label="按需看图" aria-checked={vision} className="toggle" onClick={() => update({ vision: !vision })} />
           </div>
-          {!demo && <div className="info"><Info size={16} /><span>密钥由 Windows 加密保存在本机。测试和对话中的文字、图片与联网请求可能产生费用。历史画面会随本次对话重复发送。</span></div>}
+          <div className="info"><Info size={16} /><span>密钥由 Windows 加密保存在本机。测试和对话中的文字、图片与联网请求可能产生费用。历史画面会随本次对话重复发送。</span></div>
         </fieldset>
 
         <div className="checks" role="status">
-          <div className="line"><h3>{demo ? "模拟测试" : "能力测试"}</h3>
+          <div className="line"><h3>能力测试</h3>
             <button className="outline" disabled={checking || !complete} onClick={test}>
               {checking ? <LoaderCircle className="spin" size={16} /> : <PlugZap size={16} />}{checking ? "测试中…" : "测试连接"}
             </button>
@@ -126,7 +121,7 @@ export function Settings({ view, dispatch, confirm, back }: {
             })}
           </div>
           <p className={error || result?.error ? "negative" : "detail"}>
-            {error || result?.error || (demo ? "模拟结果仅用于验证流程。" : vision ?
+            {error || result?.error || (vision ?
               "看图测试使用内置样图 A，不截取游戏窗口。" : "仅测试文字对话。")}
           </p>
         </div>

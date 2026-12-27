@@ -39,7 +39,6 @@ pub struct Profile {
 #[serde(rename_all = "camelCase")]
 pub struct Preferences {
     pub provider: Provider,
-    pub demo: bool,
     pub deepseek: Profile,
     pub kimi: Profile,
     pub enter_send: bool,
@@ -54,7 +53,7 @@ impl Preferences {
     }
 
     pub fn ready(&self) -> bool {
-        self.demo || self.current().has_key
+        self.current().has_key
     }
 
     pub fn draft(&self) -> Draft {
@@ -62,7 +61,6 @@ impl Preferences {
             provider: self.provider,
             model: self.current().model.clone(),
             vision: self.current().vision,
-            demo: self.demo,
             key: String::new(),
         }
     }
@@ -75,7 +73,6 @@ pub struct Draft {
     pub provider: Provider,
     pub model: String,
     pub vision: bool,
-    pub demo: bool,
     #[serde(default)]
     pub key: String,
 }
@@ -91,10 +88,21 @@ impl Store {
                 provider TEXT PRIMARY KEY, model TEXT NOT NULL, vision INTEGER NOT NULL, secret BLOB
             );
             CREATE TABLE IF NOT EXISTS app (
-                id INTEGER PRIMARY KEY CHECK(id=1), provider TEXT NOT NULL, demo INTEGER NOT NULL, enter_send INTEGER NOT NULL
+                id INTEGER PRIMARY KEY CHECK(id=1), provider TEXT NOT NULL, enter_send INTEGER NOT NULL
             );
-            INSERT OR IGNORE INTO app VALUES (1, 'deepseek', 1, 1);
         ")?;
+        // Preserve saved credentials, provider and keyboard preferences from earlier installations.
+        if db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM pragma_table_info('app') WHERE name='demo')",
+            [],
+            |row| row.get::<_, bool>(0),
+        )? {
+            db.execute("ALTER TABLE app DROP COLUMN demo", [])?;
+        }
+        db.execute(
+            "INSERT OR IGNORE INTO app (id, provider, enter_send) VALUES (1, 'deepseek', 1)",
+            [],
+        )?;
         let config: serde_json::Value =
             serde_json::from_str(include_str!("../../config/models.json")).unwrap();
         for provider in ["deepseek", "kimi"] {
@@ -123,7 +131,7 @@ impl Store {
         };
         self.0
             .query_row(
-                "SELECT provider, demo, enter_send FROM app WHERE id=1",
+                "SELECT provider, enter_send FROM app WHERE id=1",
                 [],
                 |row| {
                     Ok(Preferences {
@@ -132,8 +140,7 @@ impl Store {
                         } else {
                             Provider::Deepseek
                         },
-                        demo: row.get(1)?,
-                        enter_send: row.get(2)?,
+                        enter_send: row.get(1)?,
                         deepseek: profile("deepseek")?,
                         kimi: profile("kimi")?,
                     })
@@ -154,9 +161,7 @@ impl Store {
             return Err("请填写有效的模型 ID".into());
         }
         draft.key = draft.key.trim().to_owned();
-        if draft.demo {
-            draft.key.clear();
-        } else if draft.key.is_empty() {
+        if draft.key.is_empty() {
             let encrypted: Option<Vec<u8>> = self
                 .0
                 .query_row(
@@ -168,10 +173,9 @@ impl Store {
             draft.key = String::from_utf8(dpapi(encrypted.ok_or("请填写 API Key")?, false)?)
                 .map_err(|_| KEY_ERROR)?;
         }
-        if !draft.demo
-            && (draft.key.is_empty()
-                || draft.key.len() > 4096
-                || !draft.key.bytes().all(|c| c.is_ascii_graphic()))
+        if draft.key.is_empty()
+            || draft.key.len() > 4096
+            || !draft.key.bytes().all(|c| c.is_ascii_graphic())
         {
             return Err("请检查 API Key，密钥不能包含空格或换行".into());
         }
@@ -180,20 +184,16 @@ impl Store {
 
     pub fn save(&mut self, draft: Draft) -> Result<(), String> {
         let draft = self.resolve(draft)?;
-        let secret = if draft.demo {
-            None
-        } else {
-            Some(dpapi(draft.key.into_bytes(), true)?)
-        };
+        let secret = dpapi(draft.key.into_bytes(), true)?;
         let tx = self.0.transaction().map_err(|_| DB_ERROR)?;
         tx.execute(
-            "UPDATE model SET model=?1, vision=?2, secret=COALESCE(?3, secret) WHERE provider=?4",
+            "UPDATE model SET model=?1, vision=?2, secret=?3 WHERE provider=?4",
             params![draft.model, draft.vision, secret, draft.provider.name()],
         )
         .map_err(|_| DB_ERROR)?;
         tx.execute(
-            "UPDATE app SET provider=?1, demo=?2 WHERE id=1",
-            params![draft.provider.name(), draft.demo],
+            "UPDATE app SET provider=?1 WHERE id=1",
+            [draft.provider.name()],
         )
         .map_err(|_| DB_ERROR)?;
         tx.commit().map_err(|_| DB_ERROR.into())
