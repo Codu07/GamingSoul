@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>Gaming Soul · 练习装备面板</title>
+<style>
+  * { box-sizing:border-box }
+  body { display:grid; place-items:center; height:540px; width:960px; margin:0; color:#f4eddf;
+    background:radial-gradient(ellipse at top, #273842, #0c1016 80%); font:22px "Microsoft YaHei", sans-serif }
+  main { width:862px }
+  header { display:flex; justify-content:space-between; align-items:center; margin-bottom:25px; font-size:26px }
+  header span { font:16px "Segoe UI",sans-serif; letter-spacing:3px; color:#aebbc9 }
+  section { display:flex; gap:26px }
+  article { flex:1; padding:28px 32px 21px; border:1px solid #536a78;
+    border-top:4px solid #81d2c3; background:#16242df0; color:#a8e7da }
+  article + article { color:#f5c77b; background:#2b2522; border-color:#73543f; border-top-color:#e5b368 }
+  h1 { font-size:34px; margin:12px 0 27px }
+  p { margin:0; display:flex; justify-content:space-between; border-top:1px solid #ffffff26;
+    padding:16px 0; color:#e5e9ef }
+  strong { font-variant-numeric:tabular-nums }
+  .hidden { width:96px; background:repeating-linear-gradient(135deg,#5c504b 0 7px,#493e3a 7px 14px) }
+</style>
+<main>
+  <header>护符对比 <span>TRAINING  /  EQUIPMENT</span></header>
+  <section></section>
+</main>
+<script>
+  const panels = {
+    A: [["青岩护符", 320, 8], ["烈焰坠饰", 110, 19]],
+    B: [["霜月吊坠", 150, 16], ["松林护符", 410, 9]],
+    C: [["晨光护符", 240, 12], ["暮色挂坠", null, 17]]
+  };
+  function render() {
+    const data = panels[location.hash.slice(1)] || panels.A;
+    document.querySelector("section").innerHTML = data.map(([name, life, damage], i) =>
+      `<article>${i ? "候选装备" : "已装备"}<h1>${name}</h1>
+      <p>生命上限 ${life === null ? '<strong class="hidden"></strong>' : "<strong>+" + life + "</strong>"}</p>
+      <p>伤害加成 <strong>+${damage}%</strong></p>
+      <p>移动速度 <strong>+5%</strong></p></article>`).join("");
+  }
+  window.onhashchange = render;
+  render();
+</script>
+</html>

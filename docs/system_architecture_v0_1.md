@@ -1,6 +1,6 @@
 # Gaming Soul 系统架构 v0.1
 
-**方案状态**　Windows 桌面端设计草案，尚未实现。对应[产品需求 v0.1](./product_design_v0_1.md)中的语音陪伴、手柄交互和装备比较。
+**方案状态**　已实现独立的 [Bot Core 与终端入口](../README.md)，桌面宿主、交互界面和语音仍在设计阶段。对应[产品需求 v0.1](./product_design_v0_1.md)中的语音陪伴、手柄交互和装备比较。
 
 首版用 [Pi](https://github.com/earendil-works/pi) 的常规 ReAct Loop 构建 Bot Core。与 Coding Agent 共用同一种工作方式，游戏伙伴的差异集中在 System Prompt 和工具集。主窗口打字和语音转写走同一个文本入口。去掉语音模块后，聊天、截图问答和追问仍能完整运行。
 
@@ -16,7 +16,7 @@
 | 桌面宿主 · Tauri 2 + Rust | 管理窗口、托盘、手柄、目标游戏窗口和 Node.js 子进程。转交文字消息，执行游戏窗口截图 |
 | Voice Engine · sherpa-onnx | 作为宿主侧可插拔的语音模块，把玩家说的话转成文字，把助手的最终答复合成为语音 |
 | Bot Core · Node.js + TypeScript | 运行 Pi Agent，维护当前对话，加载 System Prompt 和工具，调用玩家选择的模型，输出回复文本 |
-| Game Context | 首版只定义查询接口。后续接入 Search 和知识库 |
+| Game Context | 首版只定义游戏资料查询接口。通用网页工具由 Bot Core 直接执行 |
 
 关闭主窗口可以收起为桌宠。隐藏悬浮层不影响手柄和语音。切换窗口时显示已有会话，不重复提交或播放。结束陪伴或退出游戏后清理本次对话和播放队列。退出应用时一并结束 Bot Core。
 
@@ -24,45 +24,52 @@
 
 ### 2.1 常规 ReAct Loop
 
-一个玩家问题对应一次 Agent 运行。使用 [`@earendil-works/pi-agent-core`](https://github.com/earendil-works/pi/blob/main/packages/agent/README.md) 处理消息历史、工具调用、事件和取消，使用 [`@earendil-works/pi-ai`](https://github.com/earendil-works/pi/blob/main/packages/ai/README.md) 连接模型。应用复用 Pi 的循环，不再维护第二套调度器。
+一个会话只有一个 Pi Agent，所有提问都交给这个实例。使用 [`@earendil-works/pi-agent-core`](https://github.com/earendil-works/pi/blob/main/packages/agent/README.md) 处理消息历史、工具调用、事件和取消，使用 [`@earendil-works/pi-ai`](https://github.com/earendil-works/pi/blob/main/packages/ai/README.md) 连接模型。
 
 ```text
-玩家文本 → Bot Core → Pi Agent → 请求 LLM
-  ├─ 模型请求工具 → Pi 执行工具 → 结果返回 LLM → 继续本轮
-  └─ 模型给出答复 → Bot Core 输出最终文本 → 界面 / Voice Engine
+system_message
+  user_message → [assistant_message(tool_calls) → tool_message]* → assistant_message(final_answer)
+  user_message → [assistant_message(tool_calls) → tool_message]* → assistant_message(final_answer)
 ```
 
-1. Bot Core 通过 `prompt(text)` 提交问题，Pi 将 System Prompt、会话历史和可用工具交给模型。
+1. 会话开始时固定 System Prompt 和工具声明。每次调用 `prompt` 只追加玩家输入。同一会话的每次模型请求都以此前的完整消息序列开头。
 2. 模型可以直接回答，也可以发起工具调用。Pi 执行相应工具，把结果追加到同一次运行中，再次请求模型。这个过程可以重复多轮。
 3. 模型给出最终答复后，Bot Core 将回复文本传回宿主。界面显示文字，Voice Engine 按需朗读一次。工具参数、工具结果和中间消息不进入播报。
-4. 玩家改口时，宿主先停播。Bot Core 取消仍在进行的 Agent 运行，待其结束后提交新问题。聊天和语音使用同一取消逻辑。
+4. 取消只中止当前运行，保留已经追加的消息和工具结果。下一题接在现有历史之后。结束会话或切换服务商时开启新的历史。联网额度和调用计数按问题重置。
 
 ### 2.2 System Prompt 和工具集
 
-System Prompt 定义伙伴的表达方式、游戏场景和工具使用时机。下面是一段用于验证流程的初稿。
+[System Prompt](../src/prompt.ts) 用中文编写，在会话开始时按实际可用的工具生成，分为四段。
 
-> 你是陪玩家一起玩 RPG 的游戏伙伴。闲聊时自然接话。回答换装问题时先说换不换，再给出一条与玩家目标相关的理由。
->
-> 需要看眼前的面板时调用 `capture_screen()`。通用机制、闲聊和能沿用刚才信息的追问直接回答。分不清“刚才那件”和“现在这件”时，先问清比较对象。
->
-> 区分画面上看到的属性和你的判断。缺少关键属性时，告诉玩家还要展开哪一项。版本不明时不要编造精确的提升比例。玩家临时改变目标时，保留原来的玩法偏好。
+| 段落 | 作用 |
+| --- | --- |
+| `<Role>` | 定义 GamingSoul 是玩家的游戏伙伴，记住当前进度、目标和偏好 |
+| `<Task>` | 说明陪聊、查攻略、提供游戏建议、协助安装插件和 Mod 等能力 |
+| `<ToolGuide>` | 说明何时看屏、查资料、操作本机文件，以及如何验证结果 |
+| `<ResponseGuide>` | 规定过程说明和最终答复跟随玩家的语言，区分已验证的结果和建议 |
 
-首版先接通 `capture_screen()`。装备比较由模型结合截图、玩家目标和近期对话完成。后续新增游戏工具时，只需提供工具描述、参数和执行函数，沿用同一循环。天赋加点和 Mod 安装留到后续，首版提供建议和手动步骤。
+同一个 Pi Agent 注册按需截图工具 `capture_screen`、DeepSeek 联网工具 `web_search` 和 `web_fetch`，以及 `@earendil-works/pi-coding-agent` 的原生文件工具 `read`、`write`、`edit`、`ls`。Windows 上还可使用原生 `powershell`。含写入、编辑或 PowerShell 命令的同批调用按顺序执行，结果随工具消息追加。天赋加点和 Mod 安装的专用流程留到后续。
 
 ### 2.3 按需截图
 
-- **调用时机。** 每个问题的首个模型请求只含文字上下文和工具定义。模型决定是否调用无参数的 `capture_screen()`。后台不轮询、不预录，也不增加本地关键词规则或独立决策模型。
+- **调用时机。** 每次提问先追加玩家文本。模型决定是否调用无参数的 `capture_screen()`。后台不轮询、不预录。
 - **工具执行。** Bot Core 请求桌面宿主截取当前游戏窗口，宿主返回单帧图片。游戏窗口不可用时返回原因，模型可请玩家重新展示面板或口述属性。
-- **图片使用。** 同一个玩家问题可以经历多轮工具调用，最多截一张、发送一次。只在紧接着的模型请求中把图片作为工具结果发给同一模型。图文请求不自动重发。
-- **继续追问。** 后续对话保留文字信息，清除历史中的原图。若已知属性足以回答，就沿用文字。信息不够时指出缺项，玩家展示新装备后可再次提问。
+- **图片使用。** 每题最多新截一张，图片随工具结果一起追加。后续模型请求包含历史图片，因此实际传输量会随对话增长。
+- **继续追问。** 历史图片是当时的画面。足以回答时沿用已有信息。玩家展示新装备时重新看屏。
 
 ### 2.4 自选模型与 BYOK
 
 玩家选择服务商和模型，提供一把 API Key。服务商、模型、手柄映射和语音偏好等设置保存在本机 SQLite 中。首版聊天内容和当前玩法目标只在本次会话内使用。
 
-第一阶段只接入 [DeepSeek](https://api-docs.deepseek.com/zh-cn/guides/vision/) 和 [Kimi](https://platform.kimi.com/docs/get-api-key)。玩家任选一家，使用同一把 Key 和同一个多模态模型完成对话、工具调用和看图。两家分别用样例图片验证“文字提问 → 模型调工具 → 图片作为工具结果返回 → 看图回答 → 纯文字追问”，据此确定各自的推荐型号。
+第一阶段只接入 [DeepSeek](https://api-docs.deepseek.com/zh-cn/guides/vision/) 和 [Kimi](https://platform.kimi.com/docs/guide/kimi-k3-2-flash-quickstart)。当前使用[文件配置](../config/models.json)。`deepseek-flash` 已用同一把 Key 完成真实的文字提问、工具调用、看图回答和纯文字追问。`kimi-k3.2-flash` 暂时只通过 Mock 验证。
 
 选用仅支持文本的模型，或当前接口无法接收工具返回的图片时，保留聊天与口述问答。换用支持完整流程的模型即可使用看屏功能。语音不需要额外的 API Key。
+
+### 2.5 网页搜索与抓取
+
+DeepSeek 配置下，模型可以调用 [web_search](https://api-docs.deepseek.com/zh-cn/guides/search/) 查找资料或调用 [web_fetch](https://api-docs.deepseek.com/zh-cn/guides/fetch/) 阅读指定页面。Bot Core 通过 `POST /v1/tools/search` 和 `POST /v1/tools/fetch` 向 DeepSeek 提交查询词或 URL。两者都复用对话 Key，不需要桌面宿主执行网络操作。
+
+网页结果在写入前选取摘要或原文片段。来源按 URL 在会话内编号，追问可直接引用旧编号。界面附加的链接不写回历史。每题独立限制请求次数和超时，达到上限后用请求参数 `tool_choice=none` 让模型作答，保留原系统消息与工具声明。
 
 ## 3. Voice Engine 作为外接模块
 
@@ -97,7 +104,7 @@ interface GameContext {
 }
 ```
 
-首版不实例化查询实现，也不向模型注册空工具。Bot Core 在没有 Game Context 的情况下可独立运行。后续将 Search 与知识库接到此接口，再将查询封装成普通的 Pi 工具，模型按需调用。具体数据源、索引和检索策略留到接入时确定。
+Bot Core 在没有 Game Context 的情况下可以独立运行并搜索网页。后续游戏专用知识库的资料来源、索引和检索策略留到接入此接口时确定。
 
 ## 5. 一次装备问答
 
@@ -107,7 +114,7 @@ interface GameContext {
 | --- | --- | --- |
 | “我今天想玩稳一点。” | 在当前会话记住生存优先，直接回答 | “好，今天优先看生存。” |
 | “这件装备要换吗？” | 模型调用截图工具，读到右边提高伤害但减少生命，再给出建议 | “先留身上这件。右边伤害更高，但少了生命加成。” |
-| “那我只刷小怪呢？” | 沿用对话里已有的两项差异，按临时目标回答，不重复发图 | “清小怪可以试右边这件，打首领再换回来。” |
+| “那我只刷小怪呢？” | 沿用对话里已有的两项差异，按临时目标回答，不重新截图 | “清小怪可以试右边这件，打首领再换回来。” |
 
 ## 6. 进程通信与验证
 

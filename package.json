@@ -1,0 +1,29 @@
+{
+  "name": "gaming-soul",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev:core": "node src/cli.ts",
+    "core:jsonl": "node src/cli.ts --jsonl",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:core": "node --test test/*.test.ts test/cases/*.test.ts",
+    "test:search": "node test/cases/search.test.ts",
+    "test:session": "node --test test/session.test.ts test/protocol.test.ts test/core.test.ts",
+    "test:vision": "node scripts/vision.ts",
+    "test": "npm run typecheck && npm run test:core"
+  },
+  "dependencies": {
+    "@earendil-works/pi-agent-core": "1.12.0",
+    "@earendil-works/pi-ai": "1.12.0",
+    "@earendil-works/pi-coding-agent": "1.12.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "typescript": "7.1.2"
+  }
+}

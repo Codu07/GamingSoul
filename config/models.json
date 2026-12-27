@@ -1,0 +1,41 @@
+{
+  "defaultProvider": "deepseek",
+  "requestTimeoutMs": 60000,
+  "captureTimeoutMs": 5000,
+  "maxRequests": 5,
+  "maxTokens": 4096,
+  "powershell": {
+    "enabled": true,
+    "timeoutMs": 30000,
+    "maxCalls": 4
+  },
+  "web": {
+    "enabled": true,
+    "timeoutMs": 6000,
+    "maxCalls": 4,
+    "resultCount": 5,
+    "maxSummaryChars": 200,
+    "maxPageChars": 2600,
+    "lowTrustDomains": ["ali213.net"],
+    "officialSites": {
+      "巫师": "thewitcher.com",
+      "暗黑破坏神 IV": "news.blizzard.com",
+      "魔兽世界": "worldofwarcraft.blizzard.com",
+      "博德之门 3": "baldursgate3.game"
+    }
+  },
+  "providers": {
+    "deepseek": {
+      "baseUrl": "https://api.deepseek.com",
+      "model": "deepseek-flash",
+      "vision": true,
+      "thinking": "off"
+    },
+    "kimi": {
+      "baseUrl": "https://api.moonshot.cn/v1",
+      "model": "kimi-k3.2-flash",
+      "vision": true,
+      "thinking": "low"
+    }
+  }
+}
