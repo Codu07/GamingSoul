@@ -4,6 +4,13 @@
 
 标准输入、输出使用 UTF-8 JSONL，一行一个对象。标准错误用于启动错误。一个进程维护一段当前会话，同一会话中 `messageId` 为宿主生成的非空唯一字符串。提交按顺序处理，结果回传、取消和结束会话立即处理。语音转写与键盘共用 `message.submit`。
 
+## 第二阶段桌面入口
+
+Rust 运行 `node src/desktop.ts`。桌面入口与 CLI 复用下述 Session 消息，额外接受两个仅用于进程控制的输入。CLI 的 `--jsonl` 行为保持不变。
+
+- `session.start` 在首条聊天消息前初始化一次。宿主从 SQLite 读取配置，经 stdin 传入 `profile`，包含 `provider`、`model`、`vision`、`demo` 和 `key`。离线时密钥为空。真实模式禁止回退到 CLI 密钥。不得记录控制消息原文。
+- `settings.test` 携带独立的 `id` 和待测 `profile`，可在首次聊天前使用。返回 `settings.result`、原 `id` 及 `result`。其中 `connected` 表示文字回答成功，`tools` 表示调用截图工具并拿到样图，`vision` 还要求请求实际携图且正确识别样图关键属性。失败说明在 `error` 中。该测试使用独立上下文和样图 A，不访问选定窗口。
+
 ## 文字问答
 
 同一会话共享一个 Pi Agent。首条为系统消息。之后每条玩家消息依次追加零轮或多轮助手工具调用及对应结果，最后追加助手答复。已提交的消息不因取消、工具预算用完或下一题到来而重写。`session.end` 会结束这段历史。

@@ -1,8 +1,26 @@
 # Gaming Soul
 
-Gaming Soul 是陪玩家玩游戏的桌面 AI 伙伴。第一阶段交付独立的 **Bot Core**，支持终端对话、模型按需调用截图工具、装备比较与追问。当前使用练习面板或由 JSONL 宿主提供图片。Windows 游戏窗口捕获、桌宠和本地语音在后续阶段接入。
+Gaming Soul 是陪玩家玩游戏的桌面 AI 伙伴。Windows 文字版支持配置模型、聊天、按需查看游戏窗口、比较装备和连续追问。独立的 Bot Core 仍可在终端运行。桌宠、语音、手柄和安装包留到第三阶段。
 
-## 先用 Mock 运行
+## Windows 桌面版
+
+开发环境需要 Node.js 24+、Rust 1.89+（MSVC）、Visual Studio C++ Build Tools、Windows SDK 和 WebView2。窗口捕获使用 Windows Graphics Capture。当前在 Windows 11 验证。
+
+```sh
+npm ci
+npm run dev:desktop
+```
+
+1. 首次打开默认离线演示，无需 Key。点「比较装备」填入示例问题，按 Enter 发送。点左侧「游戏画面」可换样图 A、B、C。演示模式只识别三张样图，选真实窗口可在本机验证能否收到画面。
+2. 打开「设置」，选择 DeepSeek 或 Kimi，保留推荐型号或填写模型 ID，输入 API Key。点「测试连接」会先发一句文字，再按需用内置样图 A 验证工具调用与图像回答。测试不读取游戏窗口，不进入聊天历史。测试与正式对话可能收费。
+3. 点击「保存并返回」，在「游戏画面」选择游戏窗口。保持窗口可见，展开对比面板再问「这件换吗？」。只有模型需要时才抓一帧。后续问题可能再次传送历史画面。点回答下方的耗时可查看本题计数。若无法看图，关闭「按需看图」并保存，即可使用纯文本模式。
+4. 等待时可停止回答并改问。出错后可手动重试。切换设置页不结束对话。结束会话、关闭目标窗口、切换游戏或应用新模型配置会清空会话。关闭主窗口退出程序。
+
+桌面配置位于 `%LOCALAPPDATA%\com.gamingsoul.desktop\preferences.sqlite3`。密钥经 Windows DPAPI 按当前账户加密，可在设置中替换或移除。桌面程序不会导入 CLI 的 `config/keys.local.json`。游戏窗口、对话和画面不写入数据库。桌面版关闭文件和 PowerShell 工具，纯文本模式关闭所有工具。
+
+`npm run build:desktop` 生成 `src-tauri/target/release/gaming-soul.exe`。本阶段可直接双击运行，仍需保留项目目录、已安装的 npm 依赖和系统 Node.js。验证结果和复测方法见[第二阶段记录](./docs/desktop_validation_v0_1.md)。
+
+## 在终端用 Mock 运行
 
 需要 Node.js 24 或更新版本。在项目根目录执行以下命令。
 
@@ -110,7 +128,9 @@ Bot Core 在 Windows 上给 DeepSeek 和 Kimi 都注册 [Pi 原生 PowerShell �
 
 | 命令 | 范围 |
 | --- | --- |
-| `npm test` | TypeScript 类型检查和所有离线测试 |
+| `npm test` | Bot Core 与桌面前端的 TypeScript 类型检查，运行 Node 离线测试 |
+| `npm run test:desktop` | 前端类型检查与构建、连接能力与异常、Rust 宿主、密钥、子进程和样图回归 |
+| `npm run test:window` | 需要可交互的 Windows 桌面，自动打开并关闭两个独立练习窗口，验证单帧捕获和会话生命周期 |
 | `npm run test:core` | 真实 Pi 循环、本机 HTTP 流式 Mock、取消、工具异常及 JSONL 子进程 |
 | `npm run test:session` | 本机 Mock 核对同一会话中的 Pi 历史和实际请求，打印消息顺序及每次请求的消息数，无需 API Key |
 | `node --test test/powershell.test.ts` | Windows 上通过 Mock 对话调用真实 PowerShell，验证临时文件读写、超时和取消 |
@@ -125,6 +145,6 @@ Mock 通过回环地址接收实际 Chat Completions 请求，返回预设的 SS
 
 ## 开发资料
 
-- [第一阶段进度与整体开发计划](./docs/development_plan_v0_1.md#core)
+- [第二阶段进度与整体开发计划](./docs/development_plan_v0_1.md#desktop)
 - [Bot Core 消息协议](./docs/bot_core_protocol_v0_1.md)
 - [系统架构](./docs/system_architecture_v0_1.md) · [产品需求](./docs/product_design_v0_1.md) · [架构审查](./docs/architecture_review_v0_1.md)

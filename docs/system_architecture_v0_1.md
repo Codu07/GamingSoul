@@ -1,6 +1,6 @@
 # Gaming Soul 系统架构 v0.1
 
-**方案状态**　已实现独立的 [Bot Core 与终端入口](../README.md)，桌面宿主、交互界面和语音仍在设计阶段。对应[产品需求 v0.1](./product_design_v0_1.md)中的语音陪伴、手柄交互和装备比较。
+**方案状态**　已实现独立的 [Bot Core 与终端入口](../README.md)、Tauri 2 桌面宿主、React 对话与设置页、Windows 单帧截图。详见[桌面版验证记录](./desktop_validation_v0_1.md)。桌宠、语音、手柄与安装包属于第三阶段。
 
 首版用 [Pi](https://github.com/earendil-works/pi) 的常规 ReAct Loop 构建 Bot Core。与 Coding Agent 共用同一种工作方式，游戏伙伴的差异集中在 System Prompt 和工具集。主窗口打字和语音转写走同一个文本入口。去掉语音模块后，聊天、截图问答和追问仍能完整运行。
 
@@ -48,7 +48,7 @@ system_message
 | `<ToolGuide>` | 说明何时看屏、查资料、操作本机文件，以及如何验证结果 |
 | `<ResponseGuide>` | 规定过程说明和最终答复跟随玩家的语言，区分已验证的结果和建议 |
 
-同一个 Pi Agent 注册按需截图工具 `capture_screen`、DeepSeek 联网工具 `web_search` 和 `web_fetch`，以及 `@earendil-works/pi-coding-agent` 的原生文件工具 `read`、`write`、`edit`、`ls`。Windows 上还可使用原生 `powershell`。含写入、编辑或 PowerShell 命令的同批调用按顺序执行，结果随工具消息追加。天赋加点和 Mod 安装的专用流程留到后续。
+桌面版注册按需截图工具 `capture_screen` 和适用的 DeepSeek 联网工具 `web_search`、`web_fetch`。纯文本模式关闭工具，兼容不接受工具声明的模型。CLI 另有 Pi 原生文件工具及 Windows PowerShell。为符合首版只给手动指引的产品范围，桌面入口不向模型提供本机读写或命令执行工具。
 
 ### 2.3 按需截图
 
@@ -61,7 +61,7 @@ system_message
 
 玩家选择服务商和模型，提供一把 API Key。服务商、模型、手柄映射和语音偏好等设置保存在本机 SQLite 中。首版聊天内容和当前玩法目标只在本次会话内使用。
 
-第一阶段只接入 [DeepSeek](https://api-docs.deepseek.com/zh-cn/guides/vision/) 和 [Kimi](https://platform.kimi.com/docs/guide/kimi-k3-2-flash-quickstart)。当前使用[文件配置](../config/models.json)。`deepseek-flash` 已用同一把 Key 完成真实的文字提问、工具调用、看图回答和纯文字追问。`kimi-k3.2-flash` 暂时只通过 Mock 验证。
+首批接入 [DeepSeek](https://api-docs.deepseek.com/zh-cn/guides/vision/) 和 [Kimi](https://platform.kimi.com/docs/guide/kimi-k3-2-flash-quickstart)。[文件配置](../config/models.json)提供接口和推荐型号。桌面用户配置从 SQLite 加载，API Key 由 Windows DPAPI 加密。密钥只经子进程的私有输入管道传递，不出现在启动参数、界面快照或模型测试结果中。`deepseek-flash` 已用同一把 Key 完成真实的文字提问、工具调用、看图回答和纯文字追问。`kimi-k3.2-flash` 暂时只通过 Mock 验证。
 
 选用仅支持文本的模型，或当前接口无法接收工具返回的图片时，保留聊天与口述问答。换用支持完整流程的模型即可使用看屏功能。语音不需要额外的 API Key。
 
@@ -117,6 +117,8 @@ Bot Core 在没有 Game Context 的情况下可以独立运行并搜索网页。
 | “那我只刷小怪呢？” | 沿用对话里已有的两项差异，按临时目标回答，不重新截图 | “清小怪可以试右边这件，打首领再换回来。” |
 
 ## 6. 进程通信与验证
+
+第二阶段由 [Rust 宿主](../src-tauri/src/host.rs)在首次提问或连接测试时启动一个 [Node 子进程](../src/desktop.ts)。React 先订阅状态再获取快照，用版本号排除迟到的状态。Rust 用进程代次和问题编号匹配回答，用 Windows Job Object 管理子进程退出。截图时按 HWND 和 PID 校验目标，按请求创建和关闭帧池，JPEG 只在内存中编码。空闲时仅检查目标是否退出。安装包内置运行环境和多窗口共享属于下一阶段。
 
 三个窗口通过 [Tauri](https://v2.tauri.app/develop/calling-frontend/) 与宿主通信。宿主使用 [Sidecar](https://v2.tauri.app/develop/sidecar/) 运行随应用分发的 Node.js 子进程。宿主与 Bot Core 通过标准输入和标准输出逐行传递 JSON，日志走标准错误。
 

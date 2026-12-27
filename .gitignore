@@ -5,3 +5,6 @@ config/*.local.json
 .env
 .env.*
 *.log
+src-tauri/target/
+src-tauri/gen/
+desktop/dist/

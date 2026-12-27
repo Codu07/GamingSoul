@@ -8,6 +8,7 @@ import { powerShellTool, type PowerShellMetrics } from "./powershell.ts";
 
 export type Frame = { mimeType: "image/png" | "image/jpeg"; data: string };
 export type Capture = (signal: AbortSignal) => Promise<Frame>;
+export class CaptureFailure extends Error {}
 export type Metrics = WebMetrics & PowerShellMetrics & {
   requests: number; toolCalls: number; captures: number; imagesSent: number;
   finalReplies: number; tokens: number; elapsedMs: number;
@@ -33,10 +34,11 @@ export function validateFrame(frame: Frame): void {
 
 function modelError(message: string): string {
   if (/timeout|timed out/i.test(message)) return "模型请求超时";
-  if (/401|403|unauthorized/i.test(message)) return "模型服务拒绝请求，请检查 Key 和型号";
-  if (/429|402|quota|balance/i.test(message)) return "请检查模型额度或请求频率";
-  if (/404|not found|model_not/i.test(message)) return "模型或服务地址不可用";
-  if (/400|422/.test(message)) return "请检查模型的工具或图片输入格式";
+  if (/401|unauthorized/i.test(message)) return "API Key 无效，请在设置中更新密钥";
+  if (/402|quota|balance|余额/i.test(message)) return "额度不足，请检查服务商账户余额和用量限制";
+  if (/429/.test(message)) return "请求过于频繁，请稍后重试或检查额度";
+  if (/403|404|not found|model_not|model.*exist/i.test(message)) return "模型不可用，请检查模型 ID 和 API Key 的访问权限";
+  if (/400|422/.test(message)) return "模型不接受当前请求，请检查型号或切换到纯文本模式";
   if (/connection|fetch failed/i.test(message)) return "连接模型服务失败";
   return "模型未返回有效答复，请检查配置及网络";
 }
@@ -56,8 +58,11 @@ export class BotCore {
   #session: { agent: Agent; web: ReturnType<typeof webTools> };
   #active?: Turn;
 
-  constructor(connection: Connection) {
+  readonly #localTools: boolean;
+
+  constructor(connection: Connection, options = { localTools: true }) {
     this.#connection = connection;
+    this.#localTools = options.localTools;
     this.#session = this.#createSession();
   }
 
@@ -95,24 +100,27 @@ export class BotCore {
             { type: "text", text: "本次游戏画面已获取。" },
             { type: "image", mimeType: frame.mimeType, data: frame.data },
           ], details: undefined };
-        } catch {
-          throw new Error("未能获取游戏面板，请玩家重新展示或口述属性。不要再次调用截图。");
+        } catch (error) {
+          const reason = error instanceof CaptureFailure ? error.message : timeout.aborted ? "截图超时" : "未能获取游戏面板";
+          throw new Error(reason + "。请玩家重新展示或口述属性。不要再次调用截图或根据旧图推断当前面板。");
         }
       },
     };
 
-    const shell = powerShellTool(this.#connection, () => this.#active!.metrics);
+    const shell = this.#localTools && powerShellTool(this.#connection, () => this.#active!.metrics);
     const cwd = process.cwd();
     // When a batch mutates a file, later calls must see the result of the preceding writes.
     const tools: AgentState["tools"] = [
       ...(vision ? [screen] : []), ...web.tools, ...(shell ? [shell] : []),
+    ];
+    if (this.#localTools) tools.push(
       createReadTool(cwd),
       { ...createWriteTool(cwd), executionMode: "sequential", replay: "never" },
       { ...createEditTool(cwd), executionMode: "sequential", replay: "never" },
       createLsTool(cwd),
-    ];
+    );
     const agent = new Agent({
-      initialState: { systemPrompt: systemPrompt(vision, web.tools.length > 0, settings.web.officialSites, !!shell),
+      initialState: { systemPrompt: systemPrompt(vision, web.tools.length > 0, settings.web.officialSites, !!shell, this.#localTools),
         model, thinkingLevel: thinking, tools },
       streamFn: (_model, context, options) => {
         const turn = this.#active!;

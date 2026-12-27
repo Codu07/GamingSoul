@@ -90,7 +90,8 @@ function loadKey(provider: Provider): string {
   return key.trim();
 }
 
-export function connection(settings: Settings, provider: Provider, mockUrl?: string, textOnly = false) {
+export function connection(settings: Settings, provider: Provider, mockUrl?: string, textOnly = false,
+  desktopKey?: string) {
   const profile = settings.providers[provider];
   const vision = profile.vision && !textOnly;
   const common = {
@@ -112,7 +113,7 @@ export function connection(settings: Settings, provider: Provider, mockUrl?: str
         requiresReasoningContentOnAssistantMessages: true },
     };
   return { settings, model, provider, vision, thinking: profile.thinking,
-    apiKey: mockUrl ? "local-mock-" + provider : loadKey(provider) };
+    apiKey: mockUrl ? "local-mock-" + provider : desktopKey ?? loadKey(provider) };
 }
 
 export type Connection = ReturnType<typeof connection>;

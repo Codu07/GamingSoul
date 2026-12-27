@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { emptyMetrics, type Answer, type BotCore, type Capture, type Frame } from "./core.ts";
+import { CaptureFailure, emptyMetrics, type Answer, type BotCore, type Capture, type Frame } from "./core.ts";
 
 type Event =
   | ({ messageId: string } & Answer)
@@ -115,7 +115,8 @@ export class Session {
       case "tool.result": {
         const call = this.#pending;
         if (!call || call.messageId !== id || call.callId !== msg.callId) return;
-        if (msg.error || !msg.image) call.reject(new Error("截图失败"));
+        if (msg.error || !msg.image) call.reject(new CaptureFailure(
+          typeof msg.error === "string" ? msg.error.slice(0, 160) : "截图失败"));
         else call.resolve(msg.image);
         return;
       }
