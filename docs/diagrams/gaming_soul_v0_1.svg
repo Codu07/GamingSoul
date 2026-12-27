@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1216" viewBox="0 0 1200 1216" role="img" aria-labelledby="title desc" lang="zh-CN">
+  <title id="title">Gaming Soul 系统架构 v0.1</title>
+  <desc id="desc">三个界面共享 Bot Core。外接的 Voice Engine 把语音转成文本，并朗读最终回复。Pi 在常规 ReAct 循环中使用游戏伙伴的 System Prompt 和截图工具。Game Context 首版只保留接口。</desc>
+  <defs>
+    <style>
+      text { font-family: "Segoe UI","Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif; fill:#20293d; }
+      .headline { font-size:39px; font-weight:700; letter-spacing:-.6px; }
+      .layer { font-size:30px; font-weight:700; }
+      .name { font-size:25px; font-weight:700; }
+      .copy { font-size:21px; fill:#43516a; }
+      .small { font-size:19px; fill:#4f6079; }
+      .ui { fill:white; stroke:#ced7e4; stroke-width:1.5; }
+      .rust { fill:#096e66; }
+      .core { fill:#5540b2; }
+      .inverse { fill:white; }
+      .port { font-size:19px; font-weight:600; fill:#41556f; }
+      .mono { font-family:Consolas,"Cascadia Mono",monospace; font-size:21px; font-weight:700; }
+      .io { stroke:#647894; stroke-width:2.5; fill:none; marker-end:url(#arrow); marker-start:url(#arrow); }
+      .link { stroke:#647894; stroke-width:2.5; fill:none; marker-end:url(#arrow); }
+      .icon { fill:none; stroke:currentColor; stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round; }
+    </style>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="6.3" refY="4" orient="auto-start-reverse" viewBox="0 0 8 8">
+      <path d="M1 1L7 4L1 7Z" fill="#647894"/>
+    </marker>
+    <symbol id="spark" viewBox="0 0 40 40">
+      <path d="M18 3Q19 18 34 20Q19 21 18 37Q17 22 2 20Q17 18 18 3" fill="white"/>
+      <path d="M31 2L33 7L38 9L33 11L31 16L29 11L24 9L29 7Z" fill="#bdb6ff"/>
+    </symbol>
+  </defs>
+  <rect width="1200" height="1216" rx="24" fill="#f7f9fc"/>
+  <rect x="40" y="28" width="54" height="54" rx="16" fill="#5b46bc"/>
+  <use href="#spark" x="47" y="34" width="41" height="41"/>
+  <text x="111" y="69" class="headline">Gaming Soul</text>
+  <text x="371" y="67" class="layer">系统架构</text>
+  <text x="1160" y="64" text-anchor="end" class="copy">Windows　·　React + TypeScript　/　v0.1 设计稿</text>
+
+  <!-- Three views of the same conversation -->
+  <rect class="ui" x="40" y="112" width="360" height="112" rx="16"/>
+  <rect class="ui" x="420" y="112" width="360" height="112" rx="16"/>
+  <rect class="ui" x="800" y="112" width="360" height="112" rx="16"/>
+  <g class="icon" color="#50627e" transform="translate(63 135)">
+    <path d="M5 1H30Q34 1 34 5V21Q34 25 30 25H15L5 32V25Q1 25 1 21V5Q1 1 5 1Z"/>
+    <path d="M9 10H25M9 17H20"/>
+  </g>
+  <g class="icon" color="#50627e" transform="translate(444 134)">
+    <path d="M3 17L2 3Q2 0 13 8Q18 6 23 8Q34 0 34 3L33 17Q37 32 18 32Q-1 32 3 17Z"/>
+    <path d="M11 17V19M25 17V19M14 24Q18 27 22 24"/>
+  </g>
+  <g class="icon" color="#50627e" transform="translate(824 135)">
+    <path d="M9 5Q4 5 3 12L0 25Q1 33 9 26L13 22H24L29 27Q36 32 37 25L34 12Q33 5 28 5Z"/>
+    <path d="M7 14H15M11 10V18M25 16H26M29 12H30"/>
+  </g>
+  <g class="name">
+    <text x="112" y="161">主对话窗口</text>
+    <text x="493" y="161">桌宠窗口</text>
+    <text x="874" y="161">游戏悬浮层</text>
+  </g>
+  <g class="copy">
+    <text x="64" y="199">聊天、装备对比、模型设置</text>
+    <text x="444" y="199">表情、短回复、开关麦克风</text>
+    <text x="824" y="199">可选字幕，不抢游戏焦点</text>
+  </g>
+  <path class="io" d="M220 231V284"/>
+  <path class="io" d="M600 231V284"/>
+  <path class="io" d="M980 231V284"/>
+  <text x="410" y="264" class="small" text-anchor="middle">窗口指令 ↓</text>
+  <text x="790" y="264" class="small" text-anchor="middle">↑ 状态与消息</text>
+
+  <!-- Desktop I/O and optional voice adapter -->
+  <rect x="40" y="291" width="1120" height="220" rx="21" fill="#e4f4f1" stroke="#9dcec5" stroke-width="1.5"/>
+  <text x="65" y="337" class="layer rust">桌面宿主</text>
+  <text x="212" y="336" class="copy rust">Tauri 2 · Rust</text>
+  <text x="1134" y="335" class="small rust" text-anchor="end">托盘常驻　/　窗口切换　/　子进程管理</text>
+  <rect x="61" y="358" width="345" height="133" rx="13" fill="white"/>
+  <rect x="427" y="358" width="346" height="133" rx="13" fill="white"/>
+  <rect x="794" y="358" width="345" height="133" rx="13" fill="white"/>
+  <g class="name">
+    <text x="82" y="396">外接 Voice Engine</text>
+    <text x="448" y="396">桌面工具</text>
+    <text x="815" y="396">手柄与输入</text>
+  </g>
+  <g class="copy">
+    <text x="82" y="433">sherpa-onnx · 本地运行</text>
+    <text x="82" y="465">语音转文字，朗读最终回复</text>
+    <text x="448" y="433">按需截取当前游戏窗口</text>
+    <text x="448" y="465">返回一帧图像或失败原因</text>
+    <text x="815" y="433">按住说话、关麦、打断</text>
+    <text x="815" y="465">打字和转写共用文本入口</text>
+  </g>
+
+  <!-- Local application messages -->
+  <path class="link" d="M104 518V597"/>
+  <path class="link" d="M1096 598V519"/>
+  <text x="126" y="565" class="port">输入文本、工具结果、取消</text>
+  <rect x="457" y="534" width="286" height="47" rx="23.5" fill="#e8edf4"/>
+  <text x="600" y="565" text-anchor="middle" class="port">本地双向管道 · JSONL</text>
+  <text x="1074" y="565" text-anchor="end" class="port">最终回复文本、工具请求</text>
+
+  <!-- Product runtime, separate from any one window -->
+  <rect x="40" y="605" width="1120" height="416" rx="21" fill="#efecff" stroke="#bbb1eb" stroke-width="1.5"/>
+  <text x="66" y="651" class="layer core">Bot Core</text>
+  <text x="214" y="650" class="copy core">Node.js · TypeScript</text>
+  <text x="1134" y="649" class="small core" text-anchor="end">独立子进程　/　所有窗口共享同一会话</text>
+  <rect x="62" y="672" width="1076" height="83" rx="13" fill="#fff" stroke="#d3ccf2"/>
+  <text x="85" y="723" class="name core">System Prompt</text>
+  <path d="M290 692V735" stroke="#ddd7f3" stroke-width="2"/>
+  <text x="320" y="722" class="copy">游戏伙伴的表达方式　·　何时调用工具　·　如何结合玩家目标给出建议</text>
+  <path class="link" d="M600 762V810"/>
+  <text x="619" y="793" class="small">注入提示词</text>
+  <rect x="62" y="817" width="288" height="181" rx="14" fill="white" stroke="#d3ccf2"/>
+  <text x="84" y="861" class="name">游戏工具</text>
+  <text x="84" y="903" class="mono core">capture_screen()</text>
+  <text x="84" y="936" class="copy">模型按需调用</text>
+  <text x="84" y="969" class="copy">每个问题最多一张图</text>
+  <path class="io" d="M358 909H400"/>
+  <rect x="408" y="817" width="384" height="181" rx="15" fill="#5741b1"/>
+  <text x="434" y="859" class="layer inverse">Pi Agent · ReAct Loop</text>
+  <path d="M434 877H766" stroke="#9589d3" stroke-width="1.5"/>
+  <text x="434" y="913" class="mono inverse">pi-agent-core</text>
+  <text x="766" y="913" class="small inverse" text-anchor="end">多轮工具调用</text>
+  <text x="434" y="960" class="mono inverse">pi-ai</text>
+  <text x="766" y="960" class="small inverse" text-anchor="end">模型接入与回复</text>
+  <path class="io" d="M800 909H842"/>
+  <rect x="850" y="817" width="288" height="181" rx="14" fill="white" stroke="#d3ccf2"/>
+  <text x="872" y="861" class="name">会话与配置</text>
+  <text x="872" y="903" class="copy">本次对话历史</text>
+  <text x="872" y="936" class="copy">玩家目标和装备信息</text>
+  <text x="872" y="969" class="copy">当前模型与偏好</text>
+
+  <!-- Dashed connection is a future integration -->
+  <path class="link" d="M206 1080V1005" stroke-dasharray="6 6"/>
+  <path class="io" d="M600 1005V1077"/>
+  <path class="link" d="M994 1080V1005"/>
+  <text x="222" y="1055" class="small">后续接入</text>
+  <text x="616" y="1055" class="small">请求与响应</text>
+  <text x="978" y="1055" class="small" text-anchor="end">读取配置</text>
+  <rect class="ui" x="40" y="1085" width="332" height="102" rx="15" stroke-dasharray="6 5"/>
+  <rect class="ui" x="390" y="1085" width="420" height="102" rx="15"/>
+  <rect class="ui" x="828" y="1085" width="332" height="102" rx="15"/>
+  <g text-anchor="middle">
+    <text x="206" y="1126" class="name">Game Context</text>
+    <text x="206" y="1162" class="small">预留接口 · Search + 知识库</text>
+    <text x="600" y="1126" class="name">玩家自选的多模态模型</text>
+    <text x="600" y="1162" class="small">BYOK · 一个 Key 用于对话和看屏</text>
+    <text x="994" y="1126" class="name">本地设置 · SQLite</text>
+    <text x="994" y="1162" class="small">模型、语音和手柄偏好</text>
+  </g>
+</svg>

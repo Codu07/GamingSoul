@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1380" height="1080" viewBox="0 0 1380 1080" role="img" aria-labelledby="title desc" lang="zh-CN">
+  <title id="title">Gaming Soul · 一次语音装备问答</title>
+  <desc id="desc">Voice Engine 将提问转成文字交给 Bot Core。Pi 请求 LLM，模型按需调用截图工具。工具结果返回给同一个模型，最终答案交给 Voice Engine 在本机朗读。</desc>
+  <defs>
+    <marker id="head" orient="auto" markerWidth="8" markerHeight="8" refX="7" refY="4" viewBox="0 0 8 8"><path fill="#566c87" d="M0 0L8 4L0 8Z"/></marker>
+    <style>
+      text {font-family:"Segoe UI","Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;fill:#20293d;text-anchor:middle}
+      .part {font-size:25px;font-weight:700}
+      .caption {font-size:19px;fill:#495e76}
+      .event {font-size:20px;paint-order:stroke;stroke:#f8f9fd;stroke-width:5;stroke-linejoin:round}
+      .phase {font-size:21px;font-weight:700;fill:#5142a4;text-anchor:start}
+      .arrow {fill:none;stroke:#566c87;stroke-width:2.2;marker-end:url(#head)}
+      .return {stroke-dasharray:7 5}
+      .guide {stroke:#a2afc4;stroke-width:1.7;stroke-dasharray:5 5}
+      .accent {fill:#096e66;font-weight:700}
+    </style>
+  </defs>
+  <rect width="1380" height="1080" fill="#f8f9fd" rx="24"/>
+  <rect x="23" y="24" width="234" height="87" rx="14" fill="#fff" stroke="#ced7e4"/>
+  <text class="part" x="140" y="60">玩家</text>
+  <text class="caption" x="140" y="89">手柄或语音</text>
+  <path d="M140 112V1046" class="guide"/>
+  <rect x="298" y="24" width="234" height="87" rx="14" fill="#e4f4f1" stroke="#9dcec5"/>
+  <text class="part" x="415" y="60">Voice Engine</text>
+  <text class="caption" x="415" y="89">本地 sherpa-onnx</text>
+  <path d="M415 112V1046" class="guide"/>
+  <rect x="573" y="24" width="234" height="87" rx="14" fill="#efecff" stroke="#bbb1eb"/>
+  <text class="part" x="690" y="60">Bot Core</text>
+  <text class="caption" x="690" y="89">Pi Agent</text>
+  <path d="M690 112V1046" class="guide"/>
+  <rect x="848" y="24" width="234" height="87" rx="14" fill="#efecff" stroke="#bbb1eb"/>
+  <text class="part" x="965" y="60">LLM</text>
+  <text class="caption" x="965" y="89">玩家选择的模型</text>
+  <path d="M965 112V509M965 556V571M965 620V1046" class="guide"/>
+  <rect x="1123" y="24" width="234" height="87" rx="14" fill="#e4f4f1" stroke="#9dcec5"/>
+  <text class="part" x="1240" y="60">截图工具</text>
+  <text class="caption" x="1240" y="89">桌面宿主 · Rust</text>
+  <path d="M1240 112V1046" class="guide"/>
+  <rect x="23" y="132" width="1334" height="46" rx="10" fill="#e4f4f1"/>
+  <text class="phase accent" x="47" y="162">01　语音转成文字，进入与打字相同的对话</text>
+  <text class="event" x="277.5" y="217">“这件装备要换吗？”</text>
+  <path class="arrow" d="M140 229H413"/>
+  <text class="event" x="552.5" y="281">提交最终转写文本</text>
+  <path class="arrow" d="M415 293H688"/>
+  <rect x="23" y="322" width="1334" height="46" rx="10" fill="#efecff"/>
+  <text class="phase" x="47" y="352">02　Pi ReAct Loop　·　模型可直接回答，也可调用工具后继续</text>
+  <text class="event" x="827.5" y="409">文字问题、上下文和工具</text>
+  <path class="arrow" d="M690 421H963"/>
+  <text class="event accent" x="827.5" y="472">capture_screen()</text>
+  <path class="arrow return" d="M965 484H692"/>
+  <text class="event" x="965" y="535">执行截图工具</text>
+  <path class="arrow" d="M690 547H1238"/>
+  <text class="event" x="965" y="598">返回一张当前游戏画面</text>
+  <path class="arrow return" d="M1240 610H692"/>
+  <text class="event" x="827.5" y="661">将图片作为工具结果提交</text>
+  <path class="arrow" d="M690 673H963"/>
+  <text class="event" x="827.5" y="724">最终回答文本</text>
+  <path class="arrow return" d="M965 736H692"/>
+  <rect x="61" y="432" width="494" height="228" rx="16" fill="#fff" stroke="#d3ccf2"/>
+  <text class="part" x="308" y="481" style="fill:#5142a4">工具调用期间</text>
+  <text class="event" x="308" y="529">Voice Engine 无需参与循环。</text>
+  <text class="caption" x="308" y="574">本例调用一次截图工具，发送一张图。</text>
+  <text class="caption" x="308" y="612">普通闲聊可跳过工具，直接返回答案。</text>
+  <rect x="23" y="775" width="1334" height="46" rx="10" fill="#e4f4f1"/>
+  <text class="phase accent" x="47" y="805">03　Voice Engine 收到最终回复，分句合成并播放</text>
+  <text class="event" x="552.5" y="872">传回最终答复文本</text>
+  <path class="arrow return" d="M690 884H417"/>
+  <text class="event accent" x="277.5" y="941">“先留身上这件。”</text>
+  <path class="arrow return" d="M415 953H142"/>
+  <rect x="52" y="991" width="1276" height="58" rx="12" fill="#fff" stroke="#ced7e4"/>
+  <text class="event" x="690" y="1027">追问“只刷小怪呢？”时，Bot Core 可以沿用刚才讨论的装备差异，直接回答。</text>
+</svg>
