@@ -60,7 +60,7 @@ System Prompt 定义伙伴的表达方式、游戏场景和工具使用时机。
 
 玩家选择服务商和模型，提供一把 API Key。服务商、模型、手柄映射和语音偏好等设置保存在本机 SQLite 中。首版聊天内容和当前玩法目标只在本次会话内使用。
 
-推荐配置使用同一个多模态模型完成对话、工具调用和看图。首批候选包括 [DeepSeek](https://api-docs.deepseek.com/zh-cn/guides/vision/) 和 [OpenAI](https://developers.openai.com/api/docs/guides/images-vision?api-mode=responses)。验证组合时，用样例图片走完“文字提问 → 模型调工具 → 图片作为工具结果返回 → 看图回答 → 纯文字追问”。
+第一阶段只接入 [DeepSeek](https://api-docs.deepseek.com/zh-cn/guides/vision/) 和 [Kimi](https://platform.kimi.com/docs/get-api-key)。玩家任选一家，使用同一把 Key 和同一个多模态模型完成对话、工具调用和看图。两家分别用样例图片验证“文字提问 → 模型调工具 → 图片作为工具结果返回 → 看图回答 → 纯文字追问”，据此确定各自的推荐型号。
 
 选用仅支持文本的模型，或当前接口无法接收工具返回的图片时，保留聊天与口述问答。换用支持完整流程的模型即可使用看屏功能。语音不需要额外的 API Key。
 
